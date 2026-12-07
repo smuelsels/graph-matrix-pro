@@ -45,7 +45,7 @@ def make_avatar_data_uri(name: str, accent: str = "#E86A2C") -> str:
 
 
 def render_member_avatar(member: dict):
-    """Menampilkan foto lokal jika ada, atau fallback ke avatar SVG via HTML agar tidak error di st.image."""
+    """Menampilkan foto lokal jika ada, atau fallback ke avatar SVG via HTML."""
     photo_path = member.get("photo")
     if photo_path and os.path.isfile(photo_path):
         st.image(photo_path, width=185)
@@ -327,11 +327,11 @@ def run_gnn_propagation(h_awal: np.ndarray, alpha: float = 0.5, num_layers: int 
 def get_risk_tier(skor: float):
     """Mengembalikan kategori risiko, keputusan kredit, dan warna visualisasi."""
     if skor < 0.35:
-        return "Rendah", "✅ Disetujui", "#22C55E"
+        return "Rendah", "Disetujui", "#22C55E"
     elif skor < 0.65:
-        return "Sedang", "⚠️ Tinjau Manual", "#F59E0B"
+        return "Sedang", "Tinjau Manual", "#F59E0B"
     else:
-        return "Tinggi", "❌ Ditolak", "#EF4444"
+        return "Tinggi", "Ditolak", "#EF4444"
 
 
 # --- SESSION STATE ---
@@ -1009,4 +1009,4 @@ st.markdown("""
 <div class="footer">
     🌐 GRAPH MATRIX PRO - FINAL PROJECT © 2026 | COMPREHENSIVE GRAPH ANALYSIS & JAVA ROUTE PLANNING | DEVELOPED WITH STREAMLIT & NETWORKX
 </div>
-""", unsafe_allow_html=True
+""", unsafe_allow_html=True)
