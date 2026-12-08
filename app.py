@@ -247,6 +247,7 @@ JAVA_CITIES = {
     "Cirebon": (-6.7320, 108.5523),
     "Tegal": (-6.8694, 109.1402),
     "Pekalongan": (-6.8898, 109.6746),
+    "Kendal": (-6.9261, 110.2037),
     "Purwokerto": (-7.4244, 109.2302),
     "Semarang": (-6.9667, 110.4167),
     "Salatiga": (-7.3305, 110.5084),
@@ -255,6 +256,9 @@ JAVA_CITIES = {
     "Surakarta (Solo)": (-7.5755, 110.8243),
     "Kudus": (-6.8048, 110.8405),
     "Pati": (-6.7559, 111.0380),
+    "Rembang": (-6.7086, 111.3417),
+    "Tuban": (-6.8976, 112.0649),
+    "Lamongan": (-7.1167, 112.4167),
     "Madiun": (-7.6298, 111.5239),
     "Kediri": (-7.8480, 112.0178),
     "Blitar": (-8.0983, 112.1681),
@@ -290,17 +294,21 @@ JAVA_ROADS = [
     ("Cirebon", "Tegal", 74),
     ("Tegal", "Pekalongan", 64),
     ("Tegal", "Purwokerto", 108),
-    ("Pekalongan", "Semarang", 95),
+    ("Pekalongan", "Kendal", 62),
+    ("Kendal", "Semarang", 30),
     ("Purwokerto", "Magelang", 135),
     ("Magelang", "Yogyakarta", 44),
     ("Magelang", "Salatiga", 52),
     ("Semarang", "Salatiga", 48),
     ("Semarang", "Kudus", 55),
     ("Kudus", "Pati", 24),
+    ("Pati", "Rembang", 36),
+    ("Rembang", "Tuban", 92),
+    ("Tuban", "Lamongan", 52),
+    ("Lamongan", "Surabaya", 46),
     ("Salatiga", "Surakarta (Solo)", 56),
     ("Yogyakarta", "Surakarta (Solo)", 65),
     ("Surakarta (Solo)", "Madiun", 112),
-    ("Pati", "Surabaya", 235),
     ("Madiun", "Kediri", 78),
     ("Madiun", "Mojokerto", 118),
     ("Kediri", "Blitar", 43),
@@ -397,14 +405,13 @@ DEFAULT_GNN_FEATURES = np.array([
 def run_mean_gnn(G: nx.Graph, H0: np.ndarray, num_layers: int = 2, include_self: bool = True):
     """Runs mean neighborhood aggregation across GNN layers."""
     nodes = list(G.nodes())
-    n = len(nodes)
     node_idx = {node: i for i, node in enumerate(nodes)}
 
     H = H0.copy()
     layers = [H.copy()]
     step_logs = []
 
-    for layer in range(1, num_layers + 1):
+    for _ in range(1, num_layers + 1):
         H_next = np.zeros_like(H)
         layer_details = {}
         for i, node in enumerate(nodes):
@@ -613,7 +620,6 @@ elif page == "Menu 2: Graph Visualization":
             key="menu2_edge_editor"
         )
 
-        # Validate vertices and edges
         valid_edges = []
         invalid_msgs = []
         has_negative_weight = False
@@ -652,13 +658,11 @@ elif page == "Menu 2: Graph Visualization":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Construct NetworkX graph
     G = nx.DiGraph() if is_directed else nx.Graph()
     G.add_nodes_from(vertices)
     for u, v, w in valid_edges:
         G.add_edge(u, v, weight=w)
 
-    # Compute Dijkstra shortest path
     shortest_path = []
     shortest_dist = None
     path_edges = set()
@@ -856,7 +860,17 @@ elif page == "Menu 3: Java Island Route":
         origin_city = st.selectbox("🟢 Source City (Start Vertex):", city_names, index=default_origin)
         dest_city = st.selectbox("🔴 Destination City (Target Vertex):", city_names, index=default_dest)
 
-        show_all_edges = st.checkbox("Display full Java road network graph on map", value=True)
+        map_tile_choice = st.selectbox(
+            "🗺️ Map Tile Style:",
+            options=["OpenStreetMap", "CartoDB positron", "CartoDB dark_matter"],
+            index=0
+        )
+
+        opt1, opt2 = st.columns(2)
+        with opt1:
+            show_all_edges = st.checkbox("Show full road graph", value=True)
+        with opt2:
+            show_dist_badges = st.checkbox("Show km labels on path", value=True)
 
         if origin_city == dest_city:
             st.warning("Source and destination cities are identical (Total Distance = 0 km).")
@@ -898,7 +912,23 @@ elif page == "Menu 3: Java Island Route":
         st.markdown('<div class="panel-card">', unsafe_allow_html=True)
         st.subheader("🗺️ JAVA ISLAND GRAPH & SHORTEST PATH MAP")
 
-        m = folium.Map(location=[-7.30, 110.30], zoom_start=7, tiles="CartoDB dark_matter")
+        # Center map based on selected cities
+        if origin_city == dest_city:
+            center_lat, center_lon = JAVA_CITIES[origin_city]
+            initial_zoom = 10
+        else:
+            path_lats = [JAVA_CITIES[c][0] for c in java_path]
+            path_lons = [JAVA_CITIES[c][1] for c in java_path]
+            center_lat = float(np.mean(path_lats))
+            center_lon = float(np.mean(path_lons))
+            initial_zoom = 7
+
+        m = folium.Map(
+            location=[center_lat, center_lon],
+            zoom_start=initial_zoom,
+            tiles=map_tile_choice,
+            control_scale=True
+        )
 
         # Draw all road network edges if enabled
         if show_all_edges:
@@ -906,55 +936,89 @@ elif page == "Menu 3: Java Island Route":
                 c1, c2 = JAVA_CITIES[u], JAVA_CITIES[v]
                 folium.PolyLine(
                     [c1, c2],
-                    color="#475569",
-                    weight=2.2,
+                    color="#64748B",
+                    weight=2.4,
                     opacity=0.65,
                     tooltip=f"Road Edge: {u} ↔ {v} ({d['weight']} km)"
                 ).add_to(m)
 
-        # Highlight Dijkstra shortest path edges
+        # Highlight Dijkstra shortest path edges and optional km labels
         path_coords = [JAVA_CITIES[c] for c in java_path]
         if len(path_coords) > 1:
             folium.PolyLine(
                 path_coords,
                 color="#E86A2C",
-                weight=5.5,
+                weight=6,
                 opacity=0.95,
                 tooltip=f"Dijkstra Shortest Path ({java_total_km} km)"
             ).add_to(m)
+
+            if show_dist_badges:
+                for i in range(len(java_path) - 1):
+                    u_c, v_c = java_path[i], java_path[i + 1]
+                    lat1, lon1 = JAVA_CITIES[u_c]
+                    lat2, lon2 = JAVA_CITIES[v_c]
+                    mid_lat, mid_lon = (lat1 + lat2) / 2.0, (lon1 + lon2) / 2.0
+                    seg_km = G_java[u_c][v_c]["weight"]
+                    folium.Marker(
+                        location=[mid_lat, mid_lon],
+                        icon=folium.DivIcon(
+                            icon_size=(54, 20),
+                            icon_anchor=(27, 10),
+                            html=(
+                                f'<div style="background:#171E27; color:#FF9A66; border:1px solid #E86A2C; '
+                                f'border-radius:6px; font-size:10px; font-weight:700; text-align:center; '
+                                f'padding:1px 4px; box-shadow:0 2px 5px rgba(0,0,0,0.4);">'
+                                f'{seg_km} km</div>'
+                            )
+                        )
+                    ).add_to(m)
 
         # Draw city vertices
         path_set = set(java_path)
         for cname, (clat, clon) in JAVA_CITIES.items():
             if cname == origin_city:
                 folium.CircleMarker(
-                    [clat, clon], radius=8, color="#FFFFFF", weight=2,
+                    [clat, clon], radius=8.5, color="#FFFFFF", weight=2,
                     fill=True, fill_color="#22C55E", fill_opacity=1.0,
+                    popup=f"<b>Source City:</b> {cname}",
                     tooltip=f"Source Vertex: {cname}"
                 ).add_to(m)
             elif cname == dest_city:
                 folium.CircleMarker(
-                    [clat, clon], radius=8, color="#FFFFFF", weight=2,
+                    [clat, clon], radius=8.5, color="#FFFFFF", weight=2,
                     fill=True, fill_color="#EF4444", fill_opacity=1.0,
+                    popup=f"<b>Destination City:</b> {cname}",
                     tooltip=f"Destination Vertex: {cname}"
                 ).add_to(m)
             elif cname in path_set:
+                step_num = java_path.index(cname) + 1
                 folium.CircleMarker(
                     [clat, clon], radius=6.5, color="#FFFFFF", weight=1.5,
                     fill=True, fill_color="#F59E0B", fill_opacity=0.95,
-                    tooltip=f"Route Stop: {cname}"
+                    popup=f"<b>Stop #{step_num}:</b> {cname}",
+                    tooltip=f"Route Stop #{step_num}: {cname}"
                 ).add_to(m)
             else:
                 folium.CircleMarker(
-                    [clat, clon], radius=4.2, color="#94A3B8", weight=1,
-                    fill=True, fill_color="#334155", fill_opacity=0.85,
+                    [clat, clon], radius=4.5, color="#1E293B", weight=1.2,
+                    fill=True, fill_color="#475569", fill_opacity=0.85,
+                    popup=f"<b>City Vertex:</b> {cname}",
                     tooltip=f"City Vertex: {cname}"
                 ).add_to(m)
 
         if len(path_coords) > 1:
-            m.fit_bounds(path_coords, padding=(30, 30))
+            m.fit_bounds(path_coords, padding=(35, 35))
 
-        st_folium(m, height=490, width=740, returned_objects=[])
+        map_key = f"java_map_{origin_city}_{dest_city}_{map_tile_choice}_{show_all_edges}_{show_dist_badges}"
+        st_folium(
+            m,
+            height=500,
+            use_container_width=True,
+            returned_objects=[],
+            key=map_key
+        )
+
         st.markdown("""
             <div class="legend-row">
                 <b>Map Graph Legend:</b> &nbsp;
@@ -980,7 +1044,6 @@ elif page == "Menu 4: GNN Visualization":
     st.markdown("<h1 style='color:#FFFFFF;'>🧠 GRAPH NEURAL NETWORK (GNN) VISUALIZATION</h1>", unsafe_allow_html=True)
     st.markdown('<div class="orange-divider"></div>', unsafe_allow_html=True)
 
-    # Initialize editable GNN feature matrix in session state
     if "gnn_H0" not in st.session_state:
         st.session_state.gnn_H0 = DEFAULT_GNN_FEATURES.copy()
 
@@ -1055,7 +1118,6 @@ elif page == "Menu 4: GNN Visualization":
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Run GNN propagation
     H0_sliced = st.session_state.gnn_H0[:, :num_features]
     layers_history, step_logs = run_mean_gnn(G_gnn, H0_sliced, num_layers=2, include_self=include_self)
     current_H = layers_history[active_layer]
@@ -1087,7 +1149,6 @@ elif page == "Menu 4: GNN Visualization":
             else:
                 node_colors.append("#334155")
 
-        # Draw base undirected edges
         nx.draw_networkx_edges(
             G_gnn, pos_gnn,
             edge_color="#64748B",
@@ -1095,7 +1156,6 @@ elif page == "Menu 4: GNN Visualization":
             ax=ax_gnn
         )
 
-        # Draw message-passing arrows into the selected target node
         mp_edges = [(nbr, target_node) for nbr in target_neighbors]
         if mp_edges:
             nx.draw_networkx_edges(
@@ -1126,7 +1186,6 @@ elif page == "Menu 4: GNN Visualization":
             ax=ax_gnn
         )
 
-        # Draw numerical feature vectors above/below each node
         for idx, node in enumerate(DEFAULT_GNN_NODES):
             x, y = pos_gnn[node]
             offset_y = 0.16 if y >= 0.4 else -0.18
