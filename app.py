@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 from streamlit_folium import st_folium
 
-# --- KONFIGURASI HALAMAN ---
+# --- PAGE CONFIGURATION ---
 st.set_page_config(
     page_title="Graph Matrix Pro",
     page_icon="🌐",
@@ -20,7 +20,7 @@ st.set_page_config(
 
 
 def make_avatar_data_uri(name: str, accent: str = "#E86A2C") -> str:
-    """Membuat avatar SVG bertema gelap dan aksen hangat jika foto belum tersedia."""
+    """Creates a dark-themed SVG avatar with warm accents if a photo is unavailable."""
     parts = [p[0].upper() for p in name.strip().split() if p]
     initials = "".join(parts[:2]) or "GM"
     first_name = name.split()[0] if name.split() else "Member"
@@ -45,7 +45,7 @@ def make_avatar_data_uri(name: str, accent: str = "#E86A2C") -> str:
 
 
 def render_member_avatar(member: dict):
-    """Menampilkan foto lokal jika ada, atau fallback ke avatar SVG via HTML."""
+    """Displays a local photo if available, or falls back to an SVG avatar via HTML."""
     photo_path = member.get("photo")
     if photo_path and os.path.isfile(photo_path):
         st.image(photo_path, width=185)
@@ -59,7 +59,7 @@ def render_member_avatar(member: dict):
         )
 
 
-# --- CUSTOM CSS (Tema Hitam / Dark Slate & Terracotta Amber) ---
+# --- CUSTOM CSS (Black / Dark Slate & Terracotta Amber Theme) ---
 st.markdown("""
 <style>
     .stApp {
@@ -245,7 +245,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATA KOTA PULAU JAWA ---
+# --- JAVA ISLAND CITIES DATA ---
 CITIES = {
     "Jakarta": (-6.2088, 106.8456),
     "Tangerang": (-6.1783, 106.6319),
@@ -281,57 +281,57 @@ CITIES = {
     "Banyuwangi": (-8.2192, 114.3691)
 }
 
-# --- DATA & FUNGSI GNN CREDIT RISK ---
-GNN_NASABAH = [
-    {"id": 0, "kode": "N1", "nama": "Budi", "peran": "Pemohon Utama", "skor_awal": 0.25, "rasio_utang": "28%"},
-    {"id": 1, "kode": "N2", "nama": "Sari", "peran": "Penjamin (Co-signer)", "skor_awal": 0.30, "rasio_utang": "32%"},
-    {"id": 2, "kode": "N3", "nama": "Andi", "peran": "Mitra Transaksi", "skor_awal": 0.85, "rasio_utang": "78%"},
-    {"id": 3, "kode": "N4", "nama": "PT Maju Jaya", "peran": "Pemasok Usaha", "skor_awal": 0.80, "rasio_utang": "74%"},
-    {"id": 4, "kode": "N5", "nama": "Rina", "peran": "Kontak Darurat", "skor_awal": 0.20, "rasio_utang": "22%"},
-    {"id": 5, "kode": "N6", "nama": "Doni", "peran": "Rekan Bisnis", "skor_awal": 0.45, "rasio_utang": "45%"},
-    {"id": 6, "kode": "N7", "nama": "Toko Berkah", "peran": "Klien Rutin", "skor_awal": 0.15, "rasio_utang": "18%"},
+# --- GNN CREDIT RISK DATA & FUNCTIONS ---
+GNN_CUSTOMERS = [
+    {"id": 0, "code": "N1", "name": "Budi", "role": "Primary Applicant", "initial_score": 0.25, "debt_ratio": "28%"},
+    {"id": 1, "code": "N2", "name": "Sari", "role": "Guarantor (Co-signer)", "initial_score": 0.30, "debt_ratio": "32%"},
+    {"id": 2, "code": "N3", "name": "Andi", "role": "Transaction Partner", "initial_score": 0.85, "debt_ratio": "78%"},
+    {"id": 3, "code": "N4", "name": "PT Maju Jaya", "role": "Business Supplier", "initial_score": 0.80, "debt_ratio": "74%"},
+    {"id": 4, "code": "N5", "name": "Rina", "role": "Emergency Contact", "initial_score": 0.20, "debt_ratio": "22%"},
+    {"id": 5, "code": "N6", "name": "Doni", "role": "Business Associate", "initial_score": 0.45, "debt_ratio": "45%"},
+    {"id": 6, "code": "N7", "name": "Toko Berkah", "role": "Regular Client", "initial_score": 0.15, "debt_ratio": "18%"},
 ]
 
-GNN_RELASI = [
-    (0, 1, "Penjamin Bersama", 0.80),
-    (0, 2, "Transfer Rutin", 0.70),
-    (1, 2, "Satu Perangkat/Alamat", 0.90),
-    (2, 3, "Pinjaman Silang", 0.85),
-    (0, 4, "Kontak Darurat", 0.30),
-    (1, 5, "Transaksi Usaha", 0.50),
-    (5, 3, "Pemasok Utama", 0.75),
-    (4, 6, "Transaksi Kecil", 0.25),
+GNN_RELATIONS = [
+    (0, 1, "Joint Guarantor", 0.80),
+    (0, 2, "Regular Transfers", 0.70),
+    (1, 2, "Shared Device/Address", 0.90),
+    (2, 3, "Cross-Lending", 0.85),
+    (0, 4, "Emergency Contact", 0.30),
+    (1, 5, "Business Transactions", 0.50),
+    (5, 3, "Primary Supplier", 0.75),
+    (4, 6, "Small Transactions", 0.25),
 ]
 
 
-def run_gnn_propagation(h_awal: np.ndarray, alpha: float = 0.5, num_layers: int = 2):
-    """Menjalankan message passing GNN pada graf nasabah."""
-    n = len(h_awal)
+def run_gnn_propagation(h_init: np.ndarray, alpha: float = 0.5, num_layers: int = 2):
+    """Runs GNN message passing on the customer graph."""
+    n = len(h_init)
     A = np.zeros((n, n))
-    for u, v, _, w in GNN_RELASI:
+    for u, v, _, w in GNN_RELATIONS:
         A[u, v] = w
         A[v, u] = w
 
-    derajat = A.sum(axis=1, keepdims=True)
-    A_norm = np.divide(A, derajat, out=np.zeros_like(A), where=derajat != 0)
+    degree = A.sum(axis=1, keepdims=True)
+    A_norm = np.divide(A, degree, out=np.zeros_like(A), where=degree != 0)
 
-    h = h_awal.copy()
+    h = h_init.copy()
     history = [h.copy()]
     for _ in range(num_layers):
-        pesan_tetangga = A_norm @ h
-        h = (1.0 - alpha) * h + alpha * pesan_tetangga
+        neighbor_msg = A_norm @ h
+        h = (1.0 - alpha) * h + alpha * neighbor_msg
         history.append(h.copy())
     return history, A_norm
 
 
-def get_risk_tier(skor: float):
-    """Mengembalikan kategori risiko, keputusan kredit, dan warna visualisasi."""
-    if skor < 0.35:
-        return "Rendah", "Disetujui", "#22C55E"
-    elif skor < 0.65:
-        return "Sedang", "Tinjau Manual", "#F59E0B"
+def get_risk_tier(score: float):
+    """Returns the risk tier, credit decision, and visualization color."""
+    if score < 0.35:
+        return "Low", "Approved", "#22C55E"
+    elif score < 0.65:
+        return "Medium", "Manual Review", "#F59E0B"
     else:
-        return "Tinggi", "Ditolak", "#EF4444"
+        return "High", "Rejected", "#EF4444"
 
 
 # --- SESSION STATE ---
@@ -372,7 +372,7 @@ with st.sidebar:
 page = st.session_state.page
 
 # =====================================================================
-# HALAMAN 1: TEAM PROFILES + PROJECT OVERVIEW
+# PAGE 1: TEAM PROFILES + PROJECT OVERVIEW
 # =====================================================================
 if page == "Team Profiles":
     st.markdown("""
@@ -454,7 +454,7 @@ if page == "Team Profiles":
         """, unsafe_allow_html=True)
 
 # =====================================================================
-# HALAMAN 2: GRAPH MATRIX APPLICATION
+# PAGE 2: GRAPH MATRIX APPLICATION
 # =====================================================================
 elif page == "Graph Matrix App":
     st.markdown("""
@@ -543,7 +543,7 @@ elif page == "Graph Matrix App":
 
         G = st.session_state.graph
         if G is None:
-            st.warning("Silakan buat graf terlebih dahulu di tab **GRAPH VISUALIZATION**.")
+            st.warning("Please generate a graph first in the **GRAPH VISUALIZATION** tab.")
         else:
             c_left, c_right = st.columns([1.2, 1])
 
@@ -626,7 +626,7 @@ elif page == "Graph Matrix App":
 
         G = st.session_state.graph
         if G is None:
-            st.warning("Silakan buat graf terlebih dahulu di tab **GRAPH VISUALIZATION**.")
+            st.warning("Please generate a graph first in the **GRAPH VISUALIZATION** tab.")
         else:
             c_left, c_right = st.columns([1.15, 1])
             labels = [str(n + 1) for n in G.nodes()]
@@ -677,7 +677,7 @@ elif page == "Graph Matrix App":
                 st.markdown("</div>", unsafe_allow_html=True)
 
 # =====================================================================
-# HALAMAN 3: JAVA ISLAND ROUTE PLANNER
+# PAGE 3: JAVA ISLAND ROUTE PLANNER
 # =====================================================================
 elif page == "Java Route Finder":
     st.markdown("""
@@ -711,7 +711,7 @@ elif page == "Java Route Finder":
 
         if st.button("🔍 FIND ROUTES"):
             if origin == destination:
-                st.warning("Kota asal dan tujuan tidak boleh sama.")
+                st.warning("Origin and destination cities cannot be the same.")
             else:
                 lat1, lon1 = CITIES[origin]
                 lat2, lon2 = CITIES[destination]
@@ -740,7 +740,7 @@ elif page == "Java Route Finder":
                             "routes": routes_out
                         }
                     except requests.RequestException:
-                        st.error("Gagal terhubung ke server OSRM.")
+                        st.error("Failed to connect to the OSRM server.")
                 else:
                     st.session_state.route_data = {
                         "origin": origin,
@@ -758,9 +758,9 @@ elif page == "Java Route Finder":
         if st.session_state.route_data and not st.session_state.route_data["straight"]:
             for r in st.session_state.route_data["routes"]:
                 if r["is_main"]:
-                    st.success(f"**{r['name']}:** {r['dist_km']:.1f} km | ~{r['dur_hr']:.1f} jam")
+                    st.success(f"**{r['name']}:** {r['dist_km']:.1f} km | ~{r['dur_hr']:.1f} hrs")
                 else:
-                    st.info(f"**{r['name']}:** {r['dist_km']:.1f} km | ~{r['dur_hr']:.1f} jam")
+                    st.info(f"**{r['name']}:** {r['dist_km']:.1f} km | ~{r['dur_hr']:.1f} hrs")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_map:
@@ -824,7 +824,7 @@ elif page == "Java Route Finder":
         st.markdown("</div>", unsafe_allow_html=True)
 
 # =====================================================================
-# HALAMAN 4: GNN CREDIT RISK ANALYSIS
+# PAGE 4: GNN CREDIT RISK ANALYSIS
 # =====================================================================
 elif page == "GNN Credit Risk":
     st.markdown("""
@@ -837,8 +837,8 @@ elif page == "GNN Credit Risk":
     st.markdown('<div class="orange-divider"></div>', unsafe_allow_html=True)
     st.markdown(
         "<p style='color:#9AA7B4; font-size:15px;'>"
-        "Simulasi <b>Graph Neural Network (GNN)</b> untuk mendeteksi risiko penularan gagal bayar "
-        "(<i>contagion risk</i>) melalui mekanisme <b>Message Passing</b> antar-nasabah yang saling terhubung."
+        "<b>Graph Neural Network (GNN)</b> simulation to detect default <i>contagion risk</i> "
+        "through a <b>Message Passing</b> mechanism among interconnected customers."
         "</p>",
         unsafe_allow_html=True
     )
@@ -853,57 +853,57 @@ elif page == "GNN Credit Risk":
 
     with col_ctrl:
         st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-        st.subheader("⚙️ PARAMETER MESSAGE PASSING")
+        st.subheader("⚙️ MESSAGE PASSING PARAMETERS")
 
         layer_choice = st.radio(
-            "Pilih Lapisan Propagasi GNN:",
+            "Select GNN Propagation Layer:",
             options=[0, 1, 2],
             index=2,
             format_func=lambda x: {
-                0: "Lapisan 0: Fitur Individu (Tanpa GNN)",
-                1: "Lapisan 1: Agregasi Tetangga 1-Hop",
-                2: "Lapisan 2: Agregasi Tetangga 2-Hop"
+                0: "Layer 0: Individual Features (Without GNN)",
+                1: "Layer 1: 1-Hop Neighbor Aggregation",
+                2: "Layer 2: 2-Hop Neighbor Aggregation"
             }[x]
         )
 
         alpha_val = st.slider(
-            "Bobot Pengaruh Tetangga (α)",
+            "Neighbor Influence Weight (α)",
             min_value=0.10,
             max_value=0.90,
             value=0.50,
             step=0.05,
-            help="Semakin besar α, semakin kuat skor risiko tetangga memengaruhi skor akhir nasabah."
+            help="The higher α is, the more strongly neighbors' risk scores influence the customer's final score."
         )
 
         st.markdown("<hr style='border-color:#26313F;'>", unsafe_allow_html=True)
-        st.subheader("🧪 SIMULASI GAGAL BAYAR (SHOCK TEST)")
+        st.subheader("🧪 DEFAULT SIMULATION (SHOCK TEST)")
         override_default = st.multiselect(
-            "Paksa Status Gagal Bayar (Skor Awal = 95%) pada:",
-            options=[f"{n['kode']} - {n['nama']}" for n in GNN_NASABAH],
+            "Force Default Status (Initial Score = 95%) on:",
+            options=[f"{n['code']} - {n['name']}" for n in GNN_CUSTOMERS],
             default=[]
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Hitung skor GNN berdasarkan input kontrol
-    h0 = np.array([n["skor_awal"] for n in GNN_NASABAH], dtype=float)
+    # Calculate GNN scores based on control inputs
+    h0 = np.array([n["initial_score"] for n in GNN_CUSTOMERS], dtype=float)
     for item in override_default:
-        kode_pilih = item.split(" - ")[0]
-        for idx, n in enumerate(GNN_NASABAH):
-            if n["kode"] == kode_pilih:
+        selected_code = item.split(" - ")[0]
+        for idx, n in enumerate(GNN_CUSTOMERS):
+            if n["code"] == selected_code:
                 h0[idx] = 0.95
 
     history, _ = run_gnn_propagation(h0, alpha=alpha_val, num_layers=2)
-    skor_aktif = history[layer_choice]
+    active_scores = history[layer_choice]
 
     with col_viz:
         st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-        st.subheader("🕸️ JARINGAN RISIKO NASABAH")
+        st.subheader("🕸️ CUSTOMER RISK NETWORK")
 
         G_gnn = nx.Graph()
-        for idx, n in enumerate(GNN_NASABAH):
-            G_gnn.add_node(idx, label=f"{n['nama']}\n({skor_aktif[idx]:.0%})")
-        for u, v, jenis, w in GNN_RELASI:
-            G_gnn.add_edge(u, v, weight=w, label=f"{jenis}\n({w:.2f})")
+        for idx, n in enumerate(GNN_CUSTOMERS):
+            G_gnn.add_node(idx, label=f"{n['name']}\n({active_scores[idx]:.0%})")
+        for u, v, rel_type, w in GNN_RELATIONS:
+            G_gnn.add_edge(u, v, weight=w, label=f"{rel_type}\n({w:.2f})")
 
         fig_gnn, ax_gnn = plt.subplots(figsize=(7.2, 4.6))
         fig_gnn.patch.set_facecolor("#171E27")
@@ -919,8 +919,8 @@ elif page == "GNN Credit Risk":
             6: (-1.05, 0.05)  # Toko Berkah
         }
 
-        node_colors = [get_risk_tier(s)[2] for s in skor_aktif]
-        node_sizes = [650 + (s * 850) for s in skor_aktif]
+        node_colors = [get_risk_tier(s)[2] for s in active_scores]
+        node_sizes = [650 + (s * 850) for s in active_scores]
         edge_widths = [1.2 + (G_gnn[u][v]["weight"] * 2.5) for u, v in G_gnn.edges()]
 
         nx.draw_networkx_edges(
@@ -940,13 +940,13 @@ elif page == "GNN Credit Risk":
         )
         nx.draw_networkx_labels(
             G_gnn, pos_gnn,
-            labels={i: f"{GNN_NASABAH[i]['nama']}\n{skor_aktif[i]:.0%}" for i in G_gnn.nodes()},
+            labels={i: f"{GNN_CUSTOMERS[i]['name']}\n{active_scores[i]:.0%}" for i in G_gnn.nodes()},
             font_size=8.5,
             font_weight="bold",
             font_color="#FFFFFF",
             ax=ax_gnn
         )
-        edge_labels = {(u, v): f"{w:.2f}" for u, v, _, w in GNN_RELASI}
+        edge_labels = {(u, v): f"{w:.2f}" for u, v, _, w in GNN_RELATIONS}
         nx.draw_networkx_edge_labels(
             G_gnn, pos_gnn,
             edge_labels=edge_labels,
@@ -964,43 +964,43 @@ elif page == "GNN Credit Risk":
 
         st.markdown("""
             <div class="legend-row">
-                <b>Tingkat Risiko:</b> &nbsp;
-                🟢 Rendah (&lt; 35%) &nbsp;|&nbsp;
-                🟡 Sedang (35% – 64%) &nbsp;|&nbsp;
-                🔴 Tinggi (&ge; 65%)
+                <b>Risk Tier:</b> &nbsp;
+                🟢 Low (&lt; 35%) &nbsp;|&nbsp;
+                🟡 Medium (35% – 64%) &nbsp;|&nbsp;
+                🔴 High (&ge; 65%)
             </div>
         """, unsafe_allow_html=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # --- TABEL PERBANDINGAN SKOR & KEPUTUSAN KREDIT ---
+    # --- RISK SCORE COMPARISON & CREDIT DECISION TABLE ---
     st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-    st.subheader("📋 EVALUASI SKOR RISIKO & KEPUTUSAN KREDIT")
+    st.subheader("📋 RISK SCORE EVALUATION & CREDIT DECISION")
 
     rows = []
-    for idx, n in enumerate(GNN_NASABAH):
-        s_awal = history[0][idx]
-        s_akhir = skor_aktif[idx]
-        delta = s_akhir - s_awal
-        tier, keputusan, _ = get_risk_tier(s_akhir)
+    for idx, n in enumerate(GNN_CUSTOMERS):
+        initial_s = history[0][idx]
+        final_s = active_scores[idx]
+        delta = final_s - initial_s
+        tier, decision, _ = get_risk_tier(final_s)
         rows.append({
-            "Kode": n["kode"],
-            "Nama Nasabah": n["nama"],
-            "Peran": n["peran"],
-            "Rasio Utang": n["rasio_utang"],
-            "Skor Individu (L0)": f"{s_awal:.1%}",
-            f"Skor GNN (L{layer_choice})": f"{s_akhir:.1%}",
-            "Perubahan Risiko": f"{delta:+.1%}",
-            "Kategori": tier,
-            "Keputusan Kredit": keputusan
+            "Code": n["code"],
+            "Customer Name": n["name"],
+            "Role": n["role"],
+            "Debt Ratio": n["debt_ratio"],
+            "Individual Score (L0)": f"{initial_s:.1%}",
+            f"GNN Score (L{layer_choice})": f"{final_s:.1%}",
+            "Risk Change": f"{delta:+.1%}",
+            "Tier": tier,
+            "Credit Decision": decision
         })
 
     df_gnn = pd.DataFrame(rows)
     st.dataframe(df_gnn, hide_index=True)
 
     st.info(
-        "💡 **Insight Analisis:** Perhatikan **Budi (N1)** dan **Sari (N2)**. Secara individu, rasio utang mereka sehat "
-        "(skor awal 25% & 30%), namun karena terhubung erat dengan **Andi (N3)** yang gagal bayar (85%), "
-        "propagasi GNN menaikkan skor risiko mereka ke zona waspada/ditolak."
+        "💡 **Analytical Insight:** Notice **Budi (N1)** and **Sari (N2)**. Individually, their debt ratios are healthy "
+        "(initial scores of 25% & 30%), but because they are closely connected to **Andi (N3)** who is in default (85%), "
+        "GNN propagation elevates their risk scores into the watch/rejected zone."
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
