@@ -17,25 +17,34 @@ st.set_page_config(
 )
 
 
+def get_image_data_uri(photo_path: str) -> str:
+    """Converts a local image file into a base64 data URI for centered HTML rendering."""
+    ext = os.path.splitext(photo_path)[1].lower().lstrip(".")
+    mime = "jpeg" if ext in ("jpg", "jpeg") else (ext or "png")
+    with open(photo_path, "rb") as img_file:
+        encoded = base64.b64encode(img_file.read()).decode("utf-8")
+    return f"data:image/{mime};base64,{encoded}"
+
+
 def make_avatar_data_uri(name: str, accent: str = "#E86A2C") -> str:
     """Generates a dark-themed SVG avatar with initials if a local photo is unavailable."""
     parts = [p[0].upper() for p in name.strip().split() if p]
     initials = "".join(parts[:2]) or "GM"
     first_name = name.split()[0] if name.split() else "Member"
     svg = f"""
-    <svg xmlns="http://www.w3.org/2000/svg" width="220" height="240" viewBox="0 0 220 240">
+    <svg xmlns="http://www.w3.org/2000/svg" width="180" height="215" viewBox="0 0 180 215">
         <defs>
             <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#141C24"/>
                 <stop offset="100%" stop-color="#22303F"/>
             </linearGradient>
         </defs>
-        <rect width="220" height="240" rx="18" fill="url(#bg)"/>
-        <circle cx="110" cy="92" r="42" fill="{accent}" opacity="0.92"/>
-        <text x="110" y="105" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="32" font-weight="bold">{initials}</text>
-        <rect x="34" y="156" width="152" height="6" rx="3" fill="{accent}" opacity="0.75"/>
-        <text x="110" y="186" text-anchor="middle" fill="#F3F6F9" font-family="Arial, sans-serif" font-size="14" font-weight="bold">{first_name}</text>
-        <text x="110" y="207" text-anchor="middle" fill="#9AA7B4" font-family="Arial, sans-serif" font-size="11">Graph Matrix Pro</text>
+        <rect width="180" height="215" rx="18" fill="url(#bg)"/>
+        <circle cx="90" cy="82" r="38" fill="{accent}" opacity="0.92"/>
+        <text x="90" y="94" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="28" font-weight="bold">{initials}</text>
+        <rect x="26" y="140" width="128" height="5" rx="2.5" fill="{accent}" opacity="0.75"/>
+        <text x="90" y="168" text-anchor="middle" fill="#F3F6F9" font-family="Arial, sans-serif" font-size="13" font-weight="bold">{first_name}</text>
+        <text x="90" y="187" text-anchor="middle" fill="#9AA7B4" font-family="Arial, sans-serif" font-size="10">Graph Matrix Pro</text>
     </svg>
     """.strip()
     encoded = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
@@ -43,18 +52,20 @@ def make_avatar_data_uri(name: str, accent: str = "#E86A2C") -> str:
 
 
 def render_member_avatar(member: dict):
-    """Displays a local member photo if found, otherwise renders a clean SVG avatar."""
+    """Displays a centered local member photo if found, otherwise renders a centered SVG avatar."""
     photo_path = member.get("photo")
     if photo_path and os.path.isfile(photo_path):
-        st.image(photo_path, width=180)
+        uri = get_image_data_uri(photo_path)
     else:
         uri = make_avatar_data_uri(member["name"], member.get("accent", "#E86A2C"))
-        st.markdown(
-            f'<div style="display:flex; justify-content:center;">'
-            f'<img src="{uri}" width="180" style="border-radius:18px; box-shadow:0 4px 14px rgba(0,0,0,0.35);"/>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
+
+    st.markdown(
+        f'<div style="display:flex; justify-content:center; align-items:center; width:100%; margin-bottom:14px;">'
+        f'<img src="{uri}" style="width:180px; height:215px; object-fit:cover; object-position:center top; '
+        f'border-radius:18px; box-shadow:0 6px 16px rgba(0,0,0,0.42); border:2px solid rgba(232,106,44,0.45);"/>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
 
 
 # --- CUSTOM CSS (Dark Slate & Terracotta Theme) ---
@@ -146,7 +157,6 @@ st.markdown("""
         border-radius: 16px;
         border: 1px solid #26313F;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-        margin-top: 10px;
         height: 100%;
     }
     .profile-name {
@@ -463,7 +473,7 @@ with st.sidebar:
         <div style="font-size:12px; color:#D6E0EA; line-height:1.6;">
             • Samuel J. T. M. (021202600017)<br>
             • Meysya Rahmadiyah (021202600016)<br>
-            • Abdi (021202600026)
+            • Abdi (021202600032)
         </div>
     """, unsafe_allow_html=True)
 
@@ -912,7 +922,6 @@ elif page == "Menu 3: Java Island Route":
         st.markdown('<div class="panel-card">', unsafe_allow_html=True)
         st.subheader("🗺️ JAVA ISLAND GRAPH & SHORTEST PATH MAP")
 
-        # Center map based on selected cities
         if origin_city == dest_city:
             center_lat, center_lon = JAVA_CITIES[origin_city]
             initial_zoom = 10
@@ -930,7 +939,6 @@ elif page == "Menu 3: Java Island Route":
             control_scale=True
         )
 
-        # Draw all road network edges if enabled
         if show_all_edges:
             for u, v, d in G_java.edges(data=True):
                 c1, c2 = JAVA_CITIES[u], JAVA_CITIES[v]
@@ -942,7 +950,6 @@ elif page == "Menu 3: Java Island Route":
                     tooltip=f"Road Edge: {u} ↔ {v} ({d['weight']} km)"
                 ).add_to(m)
 
-        # Highlight Dijkstra shortest path edges and optional km labels
         path_coords = [JAVA_CITIES[c] for c in java_path]
         if len(path_coords) > 1:
             folium.PolyLine(
@@ -974,7 +981,6 @@ elif page == "Menu 3: Java Island Route":
                         )
                     ).add_to(m)
 
-        # Draw city vertices
         path_set = set(java_path)
         for cname, (clat, clon) in JAVA_CITIES.items():
             if cname == origin_city:
