@@ -529,7 +529,7 @@ if page == "Menu 1: Team":
             ]
         },
         {
-            "name": "ABDI",
+            "name": "Abdirahman ibrahim",
             "nim": "021202600032",
             "role": "Graph Engine & Java Routing Developer",
             "accent": "#3B82F6",
